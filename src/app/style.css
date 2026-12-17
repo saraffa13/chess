@@ -1,13 +1,28 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  color-scheme: dark;
+  --canvas: #101419;
+  --panel: #191f26;
+  --raised: #252e38;
+  --line: #313c46;
+  --muted: #aab7c2;
+  --green: #72dfb2;
+  --tint: #1c3933;
+  background: var(--canvas);
+}
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+a {
+  color: var(--green);
+}
 body {
-  --green: #116449;
-  --line: #e0e5df;
-  --muted: #68736e;
   --board: clamp(456px, min(50vw, 100dvh - 262px), 716px);
-  background: #f5f6f2;
-  color: #1b2723;
+  background: var(--canvas);
+  color: #f2f5f7;
   font:
     14px "Inter Variable",
     sans-serif;
@@ -35,14 +50,14 @@ button,
 }
 button:hover,
 .filepick:hover {
-  background: #eaf0eb;
+  background: var(--raised);
 }
 button:disabled {
   opacity: 0.42;
   cursor: default;
 }
 header {
-  background: white;
+  background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
 nav,
@@ -65,7 +80,7 @@ nav {
   margin: auto;
   height: 74px;
   gap: 14px;
-  color: #58645e;
+  color: var(--muted);
 }
 .space {
   flex: 1;
@@ -75,14 +90,13 @@ nav {
   font-weight: 760;
   letter-spacing: -1.1px;
   margin-right: 40px;
-  color: #153e31;
+  color: #f2f5f7;
   gap: 6px;
 }
 .brand piece {
   width: 39px;
   height: 39px;
-  filter: brightness(0) saturate(100%) invert(22%) sepia(13%) saturate(1807%)
-    hue-rotate(105deg);
+  filter: brightness(0) invert(86%) sepia(19%) saturate(955%) hue-rotate(95deg);
 }
 piece {
   display: block;
@@ -92,16 +106,16 @@ piece {
 }
 .active {
   color: var(--green);
-  background: #edf5ef;
+  background: var(--tint);
   padding: 11px 16px;
 }
 .primary {
-  color: white;
+  color: #0b261c;
   background: var(--green);
   padding: 12px 18px;
 }
 .primary:hover {
-  background: #0c503a;
+  background: #94ebc6;
 }
 main {
   display: grid;
@@ -159,15 +173,16 @@ aside {
 }
 .bar {
   width: 24px;
+  color: #13191d;
   background: white;
   position: relative;
   border-radius: 7px;
   overflow: hidden;
-  box-shadow: 0 0 0 1px #162e2415;
+  box-shadow: 0 0 0 1px var(--line);
 }
 .bar div {
   height: var(--black-share);
-  background: #26312e;
+  background: #292f36;
   transition: height 0.2s;
 }
 .bar b {
@@ -268,7 +283,7 @@ aside {
   z-index: 3;
 }
 .controls {
-  background: white;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   justify-content: center;
@@ -287,8 +302,8 @@ aside {
   text-align: center;
 }
 aside {
-  background: white;
-  box-shadow: 0 3px 14px #1b342706;
+  background: var(--panel);
+  box-shadow: 0 3px 14px #0002;
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: clamp(18px, 2vw, 29px);
@@ -340,23 +355,27 @@ small {
   gap: 10px;
 }
 .tabs {
-  background: #f0f2ef;
+  background: var(--canvas);
   border-radius: 10px;
   padding: 4px;
   color: var(--muted);
 }
 .on {
-  background: white;
-  box-shadow: 0 1px 4px #17281a20;
-  color: #184834;
+  background: var(--raised);
+  box-shadow: 0 1px 4px #0003;
+  color: var(--green);
 }
 .accuracy > div {
   padding: 14px;
-  background: #eff6f0;
+  background: #1c3431;
   border-radius: 12px;
 }
 .accuracy > div + div {
-  background: #f3f4f5;
+  background: var(--raised);
+}
+.caps piece.black,
+.accuracy piece.black {
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 0.5px #fff);
 }
 .accuracy strong {
   display: flex;
@@ -397,7 +416,7 @@ small {
   gap: 10px;
 }
 .row h2 button {
-  color: #86928b;
+  color: var(--muted);
   padding: 0;
 }
 .badge {
@@ -460,7 +479,7 @@ small {
   border-radius: 8px;
   background: #36413e;
   cursor: crosshair;
-  border: 1px solid #dae0dc;
+  border: 1px solid #495660;
 }
 .evaluation polygon {
   fill: #eef2ed;
@@ -490,7 +509,11 @@ small {
 }
 .selected,
 .detail {
-  background: #eaf5ef;
+  background: var(--tint);
+}
+.selected,
+.detail b {
+  color: var(--green);
 }
 .detail {
   padding: 16px;
@@ -517,12 +540,13 @@ aside:has(progress) {
   inset: 0;
   display: grid;
   place-items: center;
-  background: #142b2377;
+  background: #06090ec2;
   z-index: 10;
 }
 .overlay section {
+  border: 1px solid var(--line);
   width: min(92vw, 440px);
-  background: white;
+  background: var(--panel);
   padding: 24px;
   border-radius: 18px;
   display: grid;
@@ -532,20 +556,24 @@ aside:has(progress) {
 }
 .overlay p {
   line-height: 1.6;
-  color: #52615b;
+  color: #c4ced6;
 }
 .filepick,
 input,
 textarea,
 select {
   padding: 12px;
-  border: 1px solid #ccd6d1;
+  border: 1px solid #465463;
   border-radius: 9px;
   width: 100%;
-  background: white;
+  background: var(--canvas);
 }
 .filepick {
   border-style: dashed;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
 }
 textarea {
   height: 150px;
@@ -561,8 +589,9 @@ select {
   overflow-wrap: anywhere;
 }
 .warning {
+  color: #ffdb9e;
   text-align: center;
-  background: #fff1d9;
+  background: #402f1d;
 }
 .warning button {
   display: inline-block;
@@ -732,7 +761,7 @@ select {
   margin-top: -8px;
 }
 .auth [role="alert"] {
-  color: #a23533;
+  color: #ffa59c;
 }
 @media (max-width: 760px) {
   .account-button span {
@@ -806,7 +835,7 @@ select {
     z-index: 5;
     padding: 10px 16px;
     border-radius: 0;
-    border-block: 1px solid #c3dfd0;
+    border-block: 1px solid #31554a;
   }
   .left > .detail p {
     margin-top: 4px;
