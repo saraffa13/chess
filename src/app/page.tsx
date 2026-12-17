@@ -76,6 +76,7 @@ function Workspace({ player }: { player?: Player }) {
 
   const [game, load] = useState(demo),
     [i, go] = useState(20),
+    [replay, repeatMove] = useState(0),
     [tab, show] = useState(0),
     [modal, open] = useState(""),
     [pgn, paste] = useState(""),
@@ -274,6 +275,7 @@ function Workspace({ player }: { player?: Player }) {
           score={current}
           tip={tab ? best || "" : ""}
           reviewing={!!tab}
+          replay={replay}
         />
         <aside>
           <div className="heading">
@@ -447,7 +449,10 @@ function Workspace({ player }: { player?: Player }) {
                   <button
                     key={n}
                     style={{ gridColumn: a.color === "w" ? 1 : 2 }}
-                    onClick={() => go(n + 1)}
+                    onClick={() => {
+                      if (i === n + 1) repeatMove((count) => count + 1);
+                      else go(n + 1);
+                    }}
                     className={n + 1 === i ? "selected" : ""}
                   >
                     <small>

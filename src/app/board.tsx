@@ -118,6 +118,7 @@ export function Board({
   grade,
   tip,
   reviewing,
+  replay,
 }: {
   data: ReturnType<typeof parse>;
   i: number;
@@ -126,15 +127,18 @@ export function Board({
   grade?: number;
   tip: string;
   reviewing: boolean;
+  replay: number;
 }) {
   const [flip, set] = useState(false),
     [variation, play] = useState<Move>(),
     [from, select] = useState<Square>();
-  const [at, remember] = useState(i);
+  const [at, remember] = useState({ i, replay });
+  const [repeat, setRepeat] = useState(0);
   const [navigated, setNavigated] = useState(false);
-  if (at !== i) {
+  if (at.i !== i || at.replay !== replay) {
     setNavigated(true);
-    remember(i);
+    setRepeat(at.i === i ? repeat + 1 : 0);
+    remember({ i, replay });
     play(undefined);
     select(undefined);
   }
@@ -155,8 +159,16 @@ export function Board({
     );
     if (move) {
       play(move);
+      setRepeat(0);
       setNavigated(false);
       select(undefined);
+    } else if (
+      s === (variation ?? last)?.to ||
+      s === (variation ?? last)?.from
+    ) {
+      select(undefined);
+      setNavigated(!variation);
+      setRepeat((count) => count + 1);
     } else select(c.get(s)?.color === c.turn() && from !== s ? s : undefined);
   }
   function player(b: number) {
@@ -265,7 +277,11 @@ export function Board({
         </div>
       </div>
       {player(+flip)}
-      <div className={reviewing && !line ? "controls reviewing" : "controls"}>
+      <div
+        className={
+          reviewing && !line && !repeat ? "controls reviewing" : "controls"
+        }
+      >
         <button title="Flip board" onClick={() => set(!flip)}>
           <ArrowDownUp size={18} />
         </button>
@@ -311,7 +327,7 @@ export function Board({
         )}
         {(variation || (navigated && i > 0)) && (
           <MovePopup
-            key={i + fen}
+            key={i + fen + ":" + repeat}
             variation={variation}
             move={variation ?? last}
             grade={grade}

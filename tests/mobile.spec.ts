@@ -38,6 +38,17 @@ test("mobile board spans screen with feedback above and evaluation below", async
   );
   await expect(page.locator("aside>.detail")).toBeHidden();
   await page.screenshot({ path: "test-results/phone-review.png" });
+  await page.locator(".sq.lit:has(.badge)").click();
+  await expect(popup).toContainText("Rc2#");
+  await expect(popup.locator(".detail")).toHaveCSS(
+    "background-color",
+    "rgb(22, 41, 65)",
+  );
+  await expect(popup).toHaveCount(0);
+  await page.locator(".moves .selected").click();
+  await expect(popup).toBeVisible();
+  await expect(popup).toContainText("Rc2#");
+  await expect(page.locator(".controls > b")).toHaveText("82 / 82");
   await page.setViewportSize({ width: 1280, height: 900 });
   expect((await bar.boundingBox())!.height).toBe(
     (await board.boundingBox())!.height,
