@@ -33,10 +33,13 @@ async function api(owner: string, game?: Game): Promise<Game[]> {
     method: game ? "POST" : "GET",
     body: game ? JSON.stringify(game) : undefined,
   });
-  if (!r.ok)
+  if (!r.ok) {
+    if (r.status === 401) throw Error("Your session expired. Sign in again.");
+    const body = await r.json().catch(() => null);
     throw Error(
-      "Cloud request failed. Check your Supabase migration and session.",
+      body?.error || "Unable to reach the cloud library. Try again later.",
     );
+  }
   return game ? [] : await r.json();
 }
 function label(pgn: string) {
@@ -69,6 +72,7 @@ export default function Page() {
 }
 function Workspace({ player }: { player?: Player }) {
   const owner = player?.id;
+  const pendingKey = storeKey + ":pending:" + owner + ":";
 
   const [game, load] = useState(demo),
     [i, go] = useState(20),
@@ -98,16 +102,39 @@ function Workspace({ player }: { player?: Player }) {
   }
 
   async function upload(owner: string, g: Game) {
+    let cached = false;
+    try {
+      localStorage.setItem(pendingKey + g.id, JSON.stringify(g));
+      cached = true;
+    } catch {
+      /* Upload even when the browser storage quota is exhausted. */
+    }
     try {
       await api(owner, g);
       sync((prev) => [g, ...prev.filter((x) => x.id !== g.id)]);
       save((prev) => prev.filter((x) => x.id !== g.id));
-    } catch {
-      warn("Review not saved. Retry from Library before leaving this page.");
+      if (cached) localStorage.removeItem(pendingKey + g.id);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "Upload failed.";
+      warn(
+        reason +
+          " " +
+          (cached
+            ? "Saved on this device. Retry from Library."
+            : "Retry from Library before leaving this page."),
+      );
     }
   }
   useEffect(() => {
     if (owner) {
+      try {
+        const pending: Game[] = Object.keys(localStorage)
+          .filter((k) => k.startsWith(pendingKey))
+          .map((k) => JSON.parse(localStorage.getItem(k)!));
+        save(pending);
+      } catch {
+        warn("Unable to load pending uploads on this device.");
+      }
       api(owner)
         .then((list) =>
           sync((prev) => [
@@ -168,8 +195,19 @@ function Workspace({ player }: { player?: Player }) {
     return () => window.removeEventListener("keydown", key);
   }, [modal, moves.length]);
   useEffect(() => {
-    if (tab)
-      document.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+    if (!tab) return;
+    const list = document.querySelector<HTMLElement>(".moves");
+    const selected = list?.querySelector<HTMLElement>(".selected");
+    if (!list) return;
+    if (!selected) {
+      list.scrollTop = 0;
+      return;
+    }
+    const bounds = list.getBoundingClientRect(),
+      item = selected.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom)
+      list.scrollTop += item.bottom - bounds.bottom;
   }, [tab, i]);
   function submit() {
     try {
@@ -235,6 +273,7 @@ function Workspace({ player }: { player?: Player }) {
           grade={rows[i - 1]?.grade}
           score={current}
           tip={tab ? best || "" : ""}
+          reviewing={!!tab}
         />
         <aside>
           <div className="heading">

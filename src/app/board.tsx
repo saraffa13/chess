@@ -117,6 +117,7 @@ export function Board({
   score,
   grade,
   tip,
+  reviewing,
 }: {
   data: ReturnType<typeof parse>;
   i: number;
@@ -124,6 +125,7 @@ export function Board({
   score?: Score;
   grade?: number;
   tip: string;
+  reviewing: boolean;
 }) {
   const [flip, set] = useState(false),
     [variation, play] = useState<Move>(),
@@ -203,10 +205,19 @@ export function Board({
     [u, v] = pt(tip.slice(2, 4));
   return (
     <section className="left">
+      {reviewing && (
+        <MoveDetail move={last} grade={grade} score={score} fen={fens[i]} />
+      )}
       {player(+!flip)}
       <div className="position">
         <div className={"bar " + (flip ? "reverse" : "")}>
-          <div style={{ height: 100 - chance(score?.cp || 0) + "%" }} />
+          <div
+            style={
+              {
+                "--black-share": 100 - chance(score?.cp || 0) + "%",
+              } as React.CSSProperties
+            }
+          />
           <b className={(score?.cp || 0) < 0 ? "negative" : ""}>
             {line ? "" : value(score)}
           </b>
@@ -254,7 +265,7 @@ export function Board({
         </div>
       </div>
       {player(+flip)}
-      <div className="controls">
+      <div className={reviewing && !line ? "controls reviewing" : "controls"}>
         <button title="Flip board" onClick={() => set(!flip)}>
           <ArrowDownUp size={18} />
         </button>

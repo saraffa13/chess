@@ -3,6 +3,7 @@ test("username signup, private review, logout and returning sign-in", async ({
   page,
 }) => {
   let enabled = false;
+  let unavailable = true;
   const saved: unknown[] = [];
   await page.route("**/auth/v1/**", async (route) => {
     const req = route.request();
@@ -32,6 +33,11 @@ test("username signup, private review, logout and returning sign-in", async ({
   await page.route("**/api/games", async (route) => {
     expect(route.request().headers().authorization).toBe("Bearer sample");
     if (route.request().method() === "POST") {
+      if (unavailable)
+        return route.fulfill({
+          status: 503,
+          json: { error: "Library unavailable." },
+        });
       saved.push(route.request().postDataJSON());
       return route.fulfill({ status: 204 });
     }
@@ -57,6 +63,14 @@ test("username signup, private review, logout and returning sign-in", async ({
   await page.getByText("Import PGN").click();
   await page.locator("textarea").fill('[White "Private game"]\n\n1. e4 e5 *');
   await page.getByText("Analyze game").click();
+  await expect(page.locator(".warning")).toContainText("Saved on this device");
+  await page.reload();
+  await expect(page.getByTitle("tester")).toBeVisible();
+  await page.getByText("Library", { exact: true }).click();
+  unavailable = false;
+  await page.getByTitle("Retry upload").click();
+  await expect(page.getByTitle("Retry upload")).toHaveCount(0);
+  await page.getByTitle("Close").click();
   await expect.poll(() => saved.length).toBe(1);
   await page.getByTitle("tester").click();
   await page.getByText("Sign out").click();
