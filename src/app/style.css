@@ -680,3 +680,72 @@ select {
     font-size: 11px;
   }
 }
+
+.move-popup {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 360px);
+  pointer-events: none;
+  z-index: 5;
+}
+.move-popup .detail {
+  border: 1px solid #c3dfd0;
+  padding: 9px 14px;
+  box-shadow: 0 3px 14px #132d221a;
+}
+.move-popup .detail p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.move-popup .detail b {
+  text-align: right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .move-popup {
+    animation: feedback 3s both;
+  }
+  @keyframes feedback {
+    0%,
+    100% {
+      opacity: 0;
+      translate: 0 4px;
+    }
+    6%,
+    90% {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+
+.account-button span {
+  max-width: 130px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.auth {
+  display: grid;
+  gap: 14px;
+}
+.auth label {
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+}
+.auth input {
+  font-weight: 400;
+}
+.auth small {
+  margin-top: -8px;
+}
+.auth [role="alert"] {
+  color: #a23533;
+}
+@media (max-width: 760px) {
+  .account-button span {
+    display: none;
+  }
+}

@@ -8,8 +8,9 @@ Use Import PGN to paste or upload one Chess.com game. Depth 10 is fastest. Keep 
 
 1. Run [the migration](supabase/migrations/001_games.sql) once in your Supabase project's SQL editor.
 2. Copy .env.example to .env.local and fill in the project URL and publishable key. Never use a service role or secret key. Set the same variables on the host before building.
-3. Enable email sign-in and allow the app origin in Auth redirect URLs. Restart Next.js or rebuild the deployment.
-4. Open Settings and sign in by email. In Library, select the cloud icon next to a local review to upload it. Only uploaded reviews are shared across your signed-in devices. The API verifies the session and the database applies owner-only row security.
+3. Use a dedicated Supabase project. In Authentication → Sign In / Providers enable new user registration and the email provider, then disable Confirm email for this project. Restart Next.js or rebuild the deployment.
+4. Open Sign in → Create account. Usernames are case insensitive. Supabase handles passwords using an internal address ending in @players.knightline.invalid. There is no email recovery. Existing email-only accounts are not automatically converted.
+5. Signed-in reviews save automatically to the account. Retry failed uploads from Library before leaving the page. Guest reviews stay on this browser and are separate from account libraries. The API verifies the session and the database applies owner-only row security.
 
 ## Components
 

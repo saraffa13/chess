@@ -1,5 +1,5 @@
-﻿import { Chess, Square } from "chess.js";
-import { createElement, useState } from "react";
+﻿import { Chess, Square, Move } from "chess.js";
+import { createElement, useState, useEffect } from "react";
 import {
   ArrowDownUp,
   ChevronLeft,
@@ -10,7 +10,7 @@ import {
   Check,
   ThumbsUp,
 } from "lucide-react";
-import { chance, parse, Score } from "../chess";
+import { analyze, chance, parse, review, Score } from "../chess";
 export const grades = [
   "Best",
   "Excellent",
@@ -61,6 +61,55 @@ export function Piece({
     className: types[type] + " " + (color === "w" ? "white" : "black"),
   });
 }
+
+type Detail = { move?: Move; grade?: number; score?: Score; fen: string };
+export function MoveDetail({ move, grade, score, fen }: Detail) {
+  const next = score?.best && new Chess(fen).move(score.best).san;
+  return (
+    <div className="detail">
+      <strong>
+        {move?.san ?? "Starting position"}{" "}
+        {grade !== undefined && grades[grade]}
+      </strong>
+      <b>{value(score)}</b>
+      <p>
+        {next
+          ? "Best continuation for " +
+            (fen.includes(" w ") ? "White" : "Black") +
+            " \u00b7 " +
+            next
+          : score
+            ? "Game over"
+            : "Analyzing..."}
+      </p>
+    </div>
+  );
+}
+function MovePopup({ variation, ...detail }: Detail & { variation?: Move }) {
+  const [results, setResults] = useState<Score[]>([]);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    if (!variation) return;
+    return analyze([variation.before, variation.after], 10, setResults, () =>
+      setVisible(false),
+    );
+  }, [variation]);
+  const score = variation ? results[1] : detail.score;
+  const grade = variation
+    ? review([variation], results)[0]?.grade
+    : detail.grade;
+  useEffect(() => {
+    if (!score) return;
+    const timer = window.setTimeout(() => setVisible(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [score]);
+  if (!visible || !score) return null;
+  return (
+    <div className="move-popup" role="status">
+      <MoveDetail {...detail} grade={grade} score={score} />
+    </div>
+  );
+}
 export function Board({
   data,
   i,
@@ -77,17 +126,19 @@ export function Board({
   tip: string;
 }) {
   const [flip, set] = useState(false),
-    [variation, play] = useState<string[]>([]),
+    [variation, play] = useState<Move>(),
     [from, select] = useState<Square>();
   const [at, remember] = useState(i);
+  const [navigated, setNavigated] = useState(false);
   if (at !== i) {
+    setNavigated(true);
     remember(i);
-    play([]);
+    play(undefined);
     select(undefined);
   }
   const { moves, fens, names, h } = data;
-  const line = variation.length > 0,
-    fen = variation.at(-1) || fens[i],
+  const line = !!variation,
+    fen = variation?.after || fens[i],
     c = new Chess(fen),
     last = moves[i - 1];
   const squares = c
@@ -101,12 +152,13 @@ export function Board({
       (m) => m.to === s && (!m.promotion || m.promotion === "q"),
     );
     if (move) {
-      play([...variation, move.after]);
+      play(move);
+      setNavigated(false);
       select(undefined);
     } else select(c.get(s)?.color === c.turn() && from !== s ? s : undefined);
   }
   function player(b: number) {
-    const elo = h[b ? "BlackElo" : "WhiteElo"],
+    const elo = data.ratings[b],
       won = h.Result === (b ? "0-1" : "1-0");
     return (
       <div className="player">
@@ -122,7 +174,7 @@ export function Board({
           </svg>
         </div>
         <strong>{names[b]}</strong>
-        {elo && elo !== "?" && <small>({elo})</small>}
+        {elo && <small title="Player rating from PGN">({elo})</small>}
         <div className="caps cg-wrap">
           {moves
             .slice(0, i)
@@ -209,7 +261,7 @@ export function Board({
         {line ? (
           <button
             onClick={() => {
-              play([]);
+              play(undefined);
               select(undefined);
             }}
           >
@@ -245,6 +297,16 @@ export function Board({
               <ChevronsRight />
             </button>
           </>
+        )}
+        {(variation || (navigated && i > 0)) && (
+          <MovePopup
+            key={i + fen}
+            variation={variation}
+            move={variation ?? last}
+            grade={grade}
+            score={score}
+            fen={fen}
+          />
         )}
       </div>
     </section>

@@ -4,7 +4,7 @@ import {
   ChartNoAxesColumn,
   Library,
   Upload,
-  Settings,
+  UserRound,
   X,
   Cpu,
   ArrowRight,
@@ -13,15 +13,17 @@ import {
   Cloud,
   FolderOpen,
 } from "lucide-react";
-import { Chess } from "chess.js";
+
 import { Game, parse, sample, review, analyze, chance } from "../chess";
+import { Account } from "./account";
 import { db } from "../db";
 import scores from "../demo.json";
-import { Board, Badge, grades, Piece, value } from "./board";
+import { Board, Badge, grades, Piece, value, MoveDetail } from "./board";
 const demo: Game = { id: "demo", pgn: sample, scores, depth: 13 };
 const storeKey = "knightline-v1";
-async function api(game?: Game) {
-  const token = (await db?.auth.getSession())?.data.session?.access_token;
+async function api(owner: string, game?: Game): Promise<Game[]> {
+  const session = (await db?.auth.getSession())?.data.session;
+  const token = session?.user.id === owner ? session.access_token : undefined;
   if (!token) throw Error("Sign in first");
   const r = await fetch("/api/games", {
     headers: {
@@ -35,7 +37,7 @@ async function api(game?: Game) {
     throw Error(
       "Cloud request failed. Check your Supabase migration and session.",
     );
-  return game ? null : await r.json();
+  return game ? [] : await r.json();
 }
 function label(pgn: string) {
   const { names, h } = parse(pgn);
@@ -48,7 +50,26 @@ function label(pgn: string) {
     </>
   );
 }
+
+type Player = { id: string; name: string };
 export default function Page() {
+  const [player, setPlayer] = useState<Player>();
+  useEffect(() => {
+    const sub = db?.auth.onAuthStateChange((_, session) => {
+      const user = session?.user;
+      setPlayer(
+        user
+          ? { id: user.id, name: user.email?.split("@")[0] || "Player" }
+          : undefined,
+      );
+    });
+    return () => sub?.data.subscription.unsubscribe();
+  }, []);
+  return <Workspace key={player?.id || "guest"} player={player} />;
+}
+function Workspace({ player }: { player?: Player }) {
+  const owner = player?.id;
+
   const [game, load] = useState(demo),
     [i, go] = useState(20),
     [tab, show] = useState(0),
@@ -58,8 +79,6 @@ export default function Page() {
     [msg, say] = useState(""),
     [games, save] = useState<Game[]>([]),
     [cloud, sync] = useState<Game[]>([]),
-    [email, type] = useState(""),
-    [user, login] = useState(""),
     [error, warn] = useState("");
   const data = useMemo(() => parse(game.pgn), [game.pgn]),
     { moves, names, fens } = data;
@@ -77,24 +96,34 @@ export default function Page() {
     dialog();
     warn("");
   }
+
+  async function upload(owner: string, g: Game) {
+    try {
+      await api(owner, g);
+      sync((prev) => [g, ...prev.filter((x) => x.id !== g.id)]);
+      save((prev) => prev.filter((x) => x.id !== g.id));
+    } catch {
+      warn("Review not saved. Retry from Library before leaving this page.");
+    }
+  }
   useEffect(() => {
+    if (owner) {
+      api(owner)
+        .then((list) =>
+          sync((prev) => [
+            ...prev,
+            ...list.filter((x) => !prev.some((y) => y.id === x.id)),
+          ]),
+        )
+        .catch((e) => warn(e.message));
+      return;
+    }
     try {
       save(JSON.parse(localStorage.getItem(storeKey) || "[]"));
     } catch {
       warn("Local storage unavailable");
     }
-    const sub = db?.auth.onAuthStateChange((_, session) => {
-      login(session?.user.email || "");
-      if (!session) sync([]);
-    });
-    return () => sub?.data.subscription.unsubscribe();
-  }, []);
-  useEffect(() => {
-    if (user)
-      api()
-        .then(sync)
-        .catch((e) => warn(e.message));
-  }, [user]);
+  }, [owner]);
   useEffect(() => {
     if (done) return;
     return analyze(
@@ -104,6 +133,11 @@ export default function Page() {
         const g = { ...game, scores };
         load(g);
         if (scores.length === fens.length) {
+          if (owner) {
+            save((prev) => [g, ...prev]);
+            void upload(owner, g);
+            return;
+          }
           try {
             const list = [
               g,
@@ -148,7 +182,7 @@ export default function Page() {
   }
   const current = s[i],
     best = current?.best;
-  const san = best ? new Chess(fens[i]).move(best).san : "";
+
   const graph = s
     .map((a, k) => (k * 400) / moves.length + "," + (100 - chance(a.cp)))
     .join(" ");
@@ -171,8 +205,15 @@ export default function Page() {
             Library
           </button>
           <div className="space" />
-          <button title="Settings" onClick={() => dialog("Settings")}>
-            <Settings size={19} />
+
+          <button
+            className="account-button"
+            title={player?.name ?? "Sign in"}
+            aria-label={player ? "Account" : "Sign in"}
+            onClick={() => dialog("Account")}
+          >
+            <UserRound size={18} />
+            <span>{player?.name ?? "Sign in"}</span>
           </button>
           <button className="primary" onClick={() => dialog("Import PGN")}>
             <Upload size={17} />
@@ -230,6 +271,11 @@ export default function Page() {
                       <strong>
                         <Piece type="k" color={k ? "b" : "w"} />
                         <span>{a}</span>
+                        {data.ratings[k] && (
+                          <small title="Player rating from PGN">
+                            ({data.ratings[k]})
+                          </small>
+                        )}
                       </strong>
                       <b>
                         {side.length
@@ -351,23 +397,12 @@ export default function Page() {
             </>
           ) : (
             <>
-              <div className="detail">
-                <strong>
-                  {m ? m.san : "Starting position"}{" "}
-                  {rows[i - 1] && grades[rows[i - 1].grade]}
-                </strong>
-                <b>{value(current)}</b>
-                <p>
-                  {best
-                    ? "Best continuation for " +
-                      (fens[i].includes(" w ") ? "White" : "Black") +
-                      " · " +
-                      san
-                    : current
-                      ? "Game over"
-                      : "Analyzing…"}
-                </p>
-              </div>
+              <MoveDetail
+                move={m}
+                grade={rows[i - 1]?.grade}
+                score={current}
+                fen={fens[i]}
+              />
               <div className="moves">
                 {moves.map((a, n) => (
                   <button
@@ -447,27 +482,26 @@ export default function Page() {
               </>
             ) : modal === "Game library" ? (
               <>
-                <p>On this device · {games.length}</p>
+                {!owner && <p>On this device · {games.length}</p>}{" "}
+                {owner && games.length > 0 && <p>Pending upload</p>}
                 {games.map((g) => (
                   <div className="entry" key={g.id}>
                     <button onClick={() => start(g)}>{label(g.pgn)}</button>
-                    {user && !cloud.some((a) => a.id === g.id) && (
+                    {owner && (
                       <button
-                        title="Save to Supabase"
-                        onClick={() =>
-                          api(g)
-                            .then(() => sync([g, ...cloud]))
-                            .catch((e) => say(e.message))
-                        }
+                        title="Retry upload"
+                        onClick={() => upload(owner, g)}
                       >
                         <Cloud />
                       </button>
                     )}
                   </div>
                 ))}
-                {user && (
+                {owner && (
                   <>
-                    <p>Supabase</p>
+                    <p>
+                      {player?.name} · {cloud.length} saved reviews
+                    </p>
                     {cloud.map((g) => (
                       <div key={g.id} className="entry">
                         <button onClick={() => start(g)}>{label(g.pgn)}</button>
@@ -490,45 +524,7 @@ export default function Page() {
               </p>
             ) : (
               <>
-                <h2>Cloud library</h2>
-                {!db ? (
-                  <p>
-                    Local storage is active. Check the Supabase project URL and
-                    publishable key in your deployment settings or .env.local,
-                    then rebuild to enable sign-in.
-                  </p>
-                ) : user ? (
-                  <>
-                    <p>
-                      {user} · Use the cloud button in Library to upload a game.
-                    </p>
-                    <button onClick={() => db?.auth.signOut()}>Sign out</button>
-                  </>
-                ) : (
-                  <>
-                    <input
-                      type="email"
-                      placeholder="Email address"
-                      value={email}
-                      onChange={(e) => type(e.target.value)}
-                    />
-                    <button
-                      className="primary"
-                      onClick={async () => {
-                        const r = await db!.auth.signInWithOtp({
-                          email,
-                          options: { emailRedirectTo: location.origin },
-                        });
-                        say(
-                          r.error?.message ||
-                            "Check your email for a sign-in link.",
-                        );
-                      }}
-                    >
-                      Email sign-in link
-                    </button>
-                  </>
-                )}
+                <Account name={player?.name} />
                 <p>
                   Use ← and → to step through a game. Select Moves to see engine
                   arrows.
