@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { url, key } from "../../../db";
+import { url, key } from "../../../supabase-config";
 import { parse, Game } from "../../../chess";
 async function games(req: Request) {
   if (!url || !key)

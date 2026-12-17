@@ -493,8 +493,9 @@ export default function Page() {
                 <h2>Cloud library</h2>
                 {!db ? (
                   <p>
-                    Local storage is active. Set the Supabase URL and
-                    publishable key in .env.local to enable sign-in.
+                    Local storage is active. Check the Supabase project URL and
+                    publishable key in your deployment settings or .env.local,
+                    then rebuild to enable sign-in.
                   </p>
                 ) : user ? (
                   <>

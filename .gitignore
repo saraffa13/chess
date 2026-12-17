@@ -8,3 +8,6 @@ next-env.d.ts
 public/engine
 test-results
 *.log
+
+.vercel
+.env*
